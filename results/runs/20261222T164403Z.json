@@ -1,0 +1,165 @@
+{
+  "run_id": "20261222T164403Z",
+  "offline": true,
+  "parameters": {
+    "etfs": [
+      {
+        "ticker": "SPY",
+        "group": "broad",
+        "index_name": "S&P 500 Index",
+        "benchmark": {
+          "symbol": "^SP500TR",
+          "kind": "total_return",
+          "proxy": false,
+          "note": ""
+        },
+        "benchmark_note": ""
+      },
+      {
+        "ticker": "VTI",
+        "group": "broad",
+        "index_name": "Morningstar US Total Market Index (named CRSP US Total Market Index until July 2026)",
+        "benchmark": {
+          "symbol": "^CRSPTMT",
+          "kind": "total_return",
+          "proxy": false,
+          "note": ""
+        },
+        "benchmark_note": ""
+      },
+      {
+        "ticker": "QQQ",
+        "group": "broad",
+        "index_name": "Nasdaq-100 Index",
+        "benchmark": {
+          "symbol": "^NDX",
+          "kind": "price",
+          "proxy": false,
+          "note": "Yahoo has no usable history for the total-return version (^XNDX)."
+        },
+        "benchmark_note": ""
+      },
+      {
+        "ticker": "DIA",
+        "group": "broad",
+        "index_name": "Dow Jones Industrial Average",
+        "benchmark": {
+          "symbol": "^DJI",
+          "kind": "price",
+          "proxy": false,
+          "note": "Yahoo has no usable history for the total-return version (^DJITR)."
+        },
+        "benchmark_note": ""
+      },
+      {
+        "ticker": "IWM",
+        "group": "broad",
+        "index_name": "Russell 2000 Index",
+        "benchmark": {
+          "symbol": "^RUTTR",
+          "kind": "total_return",
+          "proxy": false,
+          "note": ""
+        },
+        "benchmark_note": ""
+      },
+      {
+        "ticker": "SCHD",
+        "group": "popular",
+        "index_name": "Dow Jones U.S. Dividend 100 Index",
+        "benchmark": null,
+        "benchmark_note": "Yahoo lists the index (^DJUSDIV, ^DJUSDIVT) but serves no usable history."
+      },
+      {
+        "ticker": "SMH",
+        "group": "popular",
+        "index_name": "MVIS US Listed Semiconductor 25 Index",
+        "benchmark": {
+          "symbol": "^SOX",
+          "kind": "price",
+          "proxy": true,
+          "note": "Not the tracked index, which Yahoo does not carry. PHLX Semiconductor is a different basket, shown for context only."
+        },
+        "benchmark_note": ""
+      },
+      {
+        "ticker": "ARKK",
+        "group": "popular",
+        "index_name": null,
+        "benchmark": null,
+        "benchmark_note": "Actively managed; it tracks no index."
+      }
+    ],
+    "years": 5,
+    "end_date": null,
+    "monthly_amount": 1000,
+    "horizons_months": [
+      12,
+      24,
+      36
+    ],
+    "quantiles": [
+      0.05,
+      0.25,
+      0.5,
+      0.75,
+      0.95
+    ],
+    "max_fill_days": 3,
+    "max_schedule_slip_days": 5,
+    "data_dir": "data",
+    "output_dir": "results"
+  },
+  "data": {
+    "source": "Yahoo Finance via yfinance",
+    "downloaded_at": "2026-12-22T16:41:44+00:00",
+    "requested_start": "2021-12-21",
+    "requested_end": "2026-12-21",
+    "prices_sha256": "5b1956fd07e4dd222525493ac2d87263a32949ca625e83ba613385f6e63e32d3",
+    "first_session": "2021-12-21",
+    "last_session": "2026-12-21",
+    "sessions": 1255,
+    "gaps": {
+      "SPY": {
+        "filled_days": 0,
+        "unfilled_days": 0
+      },
+      "VTI": {
+        "filled_days": 0,
+        "unfilled_days": 0
+      },
+      "QQQ": {
+        "filled_days": 0,
+        "unfilled_days": 0
+      },
+      "DIA": {
+        "filled_days": 0,
+        "unfilled_days": 0
+      },
+      "IWM": {
+        "filled_days": 0,
+        "unfilled_days": 0
+      },
+      "SCHD": {
+        "filled_days": 0,
+        "unfilled_days": 0
+      },
+      "SMH": {
+        "filled_days": 0,
+        "unfilled_days": 0
+      },
+      "ARKK": {
+        "filled_days": 0,
+        "unfilled_days": 0
+      }
+    }
+  },
+  "versions": {
+    "dca_backtest": "0.1.0",
+    "python": "3.12.14",
+    "yfinance": "1.9.0",
+    "pandas": "3.1.2",
+    "numpy": "2.5.5",
+    "matplotlib": "3.11.2"
+  }
+}

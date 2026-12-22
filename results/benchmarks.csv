@@ -1,0 +1,9 @@
+ticker,index_name,symbol,is_tracked_index,basis,common_days,etf_annualised,index_annualised,annualised_difference,etf_dca_return_median_12m,index_dca_return_median_12m,etf_dca_return_median_24m,index_dca_return_median_24m,etf_dca_return_median_36m,index_dca_return_median_36m,note
+SPY,S&P 500 Index,^SP500TR,True,total_return,1255.000000,0.110391,0.111511,-0.001121,0.111515,0.112320,0.225752,0.227267,0.351554,0.354121,
+VTI,Morningstar US Total Market Index (named CRSP US Total Market Index until July 2026),^CRSPTMT,True,total_return,1255.000000,0.103824,0.103881,-0.000057,0.110316,0.110309,0.222663,0.222723,0.344007,0.344197,
+QQQ,Nasdaq-100 Index,^NDX,True,price,1255.000000,0.117330,0.117734,-0.000404,0.142189,0.142651,0.283329,0.284362,0.435215,0.436193,Yahoo has no usable history for the total-return version (^XNDX).
+DIA,Dow Jones Industrial Average,^DJI,True,price,1255.000000,0.069789,0.070044,-0.000255,0.069100,0.069331,0.148318,0.148046,0.217564,0.217437,Yahoo has no usable history for the total-return version (^DJITR).
+IWM,Russell 2000 Index,^RUTTR,True,total_return,1255.000000,0.054815,0.055793,-0.000979,0.075959,0.076909,0.163473,0.165083,0.243996,0.246234,
+SCHD,Dow Jones U.S. Dividend 100 Index,,,,,,,,,,,,,,"Yahoo lists the index (^DJUSDIV, ^DJUSDIVT) but serves no usable history."
+SMH,MVIS US Listed Semiconductor 25 Index,^SOX,False,price,1255.000000,0.252575,0.212779,0.039796,0.262629,0.209847,0.559628,0.442649,0.859961,0.679307,"Not the tracked index, which Yahoo does not carry. PHLX Semiconductor is a different basket, shown for context only."
+ARKK,,,,,,,,,,,,,,,Actively managed; it tracks no index.

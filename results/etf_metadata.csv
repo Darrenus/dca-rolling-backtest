@@ -1,0 +1,9 @@
+ticker,name,issuer,expense_ratio_pct,category,inception_date,currency,tracked_index
+SPY,State Street SPDR S&P 500 ETF Trust,State Street Investment Management,0.0945,Large Blend,1993-01-22,USD,S&P 500 Index
+VTI,Vanguard Morningstar Total Stock Market ETF,Vanguard,0.03,Large Blend,2001-05-24,USD,Morningstar US Total Market Index (named CRSP US Total Market Index until July 2026)
+QQQ,Invesco QQQ Trust,Invesco,0.18,Large Growth,1999-03-10,USD,Nasdaq-100 Index
+DIA,State Street SPDR Dow Jones Industrial Average ETF Trust,State Street Investment Management,0.16,Large Value,1998-01-13,USD,Dow Jones Industrial Average
+IWM,iShares Russell 2000 ETF,iShares,0.19,Small Blend,2000-05-22,USD,Russell 2000 Index
+SCHD,Schwab U.S. Dividend Equity ETF,Schwab ETFs,0.06,Large Value,2011-10-20,USD,Dow Jones U.S. Dividend 100 Index
+SMH,VanEck Semiconductor ETF,VanEck,0.35,Technology,2011-12-20,USD,MVIS US Listed Semiconductor 25 Index
+ARKK,ARK Innovation ETF,ARK ETF Trust,0.75,Mid-Cap Growth,2014-10-31,USD,
