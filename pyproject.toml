@@ -9,6 +9,7 @@ description = "Rolling-window backtest of monthly dollar-cost averaging into US 
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{ name = "Allen" }]
+license = { file = "LICENSE" }
 dependencies = ["yfinance>=0.2.60", "pandas>=2.2", "numpy>=1.26", "matplotlib>=3.8"]
 
 [project.optional-dependencies]

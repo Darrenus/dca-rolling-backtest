@@ -124,3 +124,7 @@ results/        结果表、图表和运行记录
 
 - Allen（[@Darrenus](https://github.com/Darrenus)）
 - Claude（Opus 5.6）
+
+## 许可证
+
+代码采用 [MIT 许可证](LICENSE)。Yahoo Finance 的数据不在此列，请遵守其使用条款。
