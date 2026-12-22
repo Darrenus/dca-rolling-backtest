@@ -20,3 +20,4 @@ packages = ["dca_backtest"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["scripts"]

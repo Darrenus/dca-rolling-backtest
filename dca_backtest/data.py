@@ -14,6 +14,7 @@ import pandas as pd
 from .config import Config
 
 PRICE_FILE, META_FILE = "prices.csv", "metadata.json"
+WIDE_FILE = "adjusted_close.csv"  # one column per ETF, read by scripts/race.py
 
 
 def last_completed_session(now: datetime | None = None) -> pd.Timestamp:
@@ -94,7 +95,10 @@ def download(cfg: Config) -> None:
     }
     folder = Path(cfg.data_dir)
     folder.mkdir(parents=True, exist_ok=True)
-    pd.concat(frames).to_csv(folder / PRICE_FILE)
+    prices = pd.concat(frames)
+    prices.to_csv(folder / PRICE_FILE)
+    wide = prices.pivot(columns="symbol", values="Adj Close")[[e.ticker for e in cfg.etfs]]
+    wide.dropna(how="all").to_csv(folder / WIDE_FILE)
     (folder / META_FILE).write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
