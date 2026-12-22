@@ -1,0 +1,12 @@
+# Raw market data: regenerate with `python -m dca_backtest`, do not commit
+data/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+.DS_Store

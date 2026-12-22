@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dca-rolling-backtest"
+version = "0.1.0"
+description = "Rolling-window backtest of monthly dollar-cost averaging into US ETFs"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{ name = "Allen" }]
+dependencies = ["yfinance>=0.2.60", "pandas>=2.2", "numpy>=1.26", "matplotlib>=3.8"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools]
+packages = ["dca_backtest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

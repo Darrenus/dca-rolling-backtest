@@ -1,0 +1,29 @@
+{
+  "etfs": [
+    {"ticker": "SPY", "group": "broad", "index_name": "S&P 500 Index",
+     "benchmark": {"symbol": "^SP500TR", "kind": "total_return"}},
+    {"ticker": "VTI", "group": "broad", "index_name": "Morningstar US Total Market Index (named CRSP US Total Market Index until July 2026)",
+     "benchmark": {"symbol": "^CRSPTMT", "kind": "total_return"}},
+    {"ticker": "QQQ", "group": "broad", "index_name": "Nasdaq-100 Index",
+     "benchmark": {"symbol": "^NDX", "kind": "price", "note": "Yahoo has no usable history for the total-return version (^XNDX)."}},
+    {"ticker": "DIA", "group": "broad", "index_name": "Dow Jones Industrial Average",
+     "benchmark": {"symbol": "^DJI", "kind": "price", "note": "Yahoo has no usable history for the total-return version (^DJITR)."}},
+    {"ticker": "IWM", "group": "broad", "index_name": "Russell 2000 Index",
+     "benchmark": {"symbol": "^RUTTR", "kind": "total_return"}},
+    {"ticker": "SCHD", "group": "popular", "index_name": "Dow Jones U.S. Dividend 100 Index",
+     "benchmark": null, "benchmark_note": "Yahoo lists the index (^DJUSDIV, ^DJUSDIVT) but serves no usable history."},
+    {"ticker": "SMH", "group": "popular", "index_name": "MVIS US Listed Semiconductor 25 Index",
+     "benchmark": {"symbol": "^SOX", "kind": "price", "proxy": true, "note": "Not the tracked index, which Yahoo does not carry. PHLX Semiconductor is a different basket, shown for context only."}},
+    {"ticker": "ARKK", "group": "popular", "index_name": null,
+     "benchmark": null, "benchmark_note": "Actively managed; it tracks no index."}
+  ],
+  "years": 5,
+  "end_date": null,
+  "monthly_amount": 1000,
+  "horizons_months": [12, 24, 36],
+  "quantiles": [0.05, 0.25, 0.5, 0.75, 0.95],
+  "max_fill_days": 3,
+  "max_schedule_slip_days": 5,
+  "data_dir": "data",
+  "output_dir": "results"
+}
