@@ -48,7 +48,7 @@ pytest
 仓库**不包含**原始价格和分红数据，它们在 `data/` 目录里，已被 `.gitignore` 排除。运行上面的命令就会重新下载：
 
 - `data/prices.csv`：ETF 和指数的收盘价、复权价、分红、拆股
-- `data/adjusted_close.csv`：每只 ETF 一列的复权价，供赛跑图使用
+- `data/adjusted_close.csv`：每只 ETF 一列的复权价，供 `scripts/` 下的脚本使用
 - `data/metadata.json`：ETF 资料和下载时间
 - `data/windows.csv`：每一个窗口的计算结果
 
@@ -112,6 +112,40 @@ python scripts/race.py --prices data/adjusted_close.csv
 
 也可以换成自己的 CSV：第一列是日期，其余每列一个代码的复权价。`--amount` 改每月金额，`--single` 选择要画大图的代码（必须在 CSV 里）。
 
+## 加上止盈会更好吗
+
+数据、起点和每月金额都和赛跑图相同，只多一条规则：
+
+1. 每次买入日，先看持仓市值有没有达到成本的 1.3 倍。
+2. 达到了，就卖出三分之一持仓，成本也按比例减少三分之一。卖出的钱留作现金，不再投入。
+3. 然后照常买入 1000 美元。
+
+期末价值 = 持仓市值 + 现金。1.3 倍和三分之一只是示例参数，没有调优，可以用 `--threshold` 和 `--fraction` 修改。
+
+![加上止盈后的对比](output/race/takeprofit_all.png)
+
+| ETF | 普通定投期末 | 止盈期末 | 差额 | 卖出次数 | 其中现金 |
+|---|---|---|---|---|---|
+| SPY | 89,075 | 78,564 | -10,510 | 8 | 65,554 |
+| VTI | 88,220 | 77,258 | -10,962 | 6 | 50,716 |
+| QQQ | 96,829 | 79,090 | -17,739 | 11 | 68,977 |
+| DIA | 80,719 | 77,058 | -3,661 | 5 | 55,670 |
+| IWM | 79,685 | 79,527 | -157 | 7 | 67,957 |
+| SCHD | 85,995 | 80,448 | -5,547 | 7 | 71,011 |
+| SMH | 143,278 | 81,891 | -61,387 | 19 | 74,334 |
+| ARKK | 87,744 | 81,186 | -6,558 | 9 | 64,808 |
+
+完整数字见 [takeprofit_summary.csv](output/race/takeprofit_summary.csv)。
+
+- **八只全部跑输普通定投。** 卖出后的钱不再参与上涨，涨得越多，错过的越多：SMH 卖了 19 次，期末少了约 6.1 万美元。IWM 只差一百多美元，基本算打平。
+- **止盈没有减轻最深的浮亏。** 八只的最大浮亏都发生在 2022 年，那时还没有触发过止盈，所以两种做法完全一样。
+- **止盈换来的是期末大部分资产已变成现金**，之后的涨跌对它影响更小。如果后面接着大跌，结论可能反过来。
+- 这里现金不计利息、卖出不计税。现实中，利息会缩小差距，资本利得税会拉大差距。
+
+```bash
+python scripts/takeprofit.py --prices data/adjusted_close.csv
+```
+
 ## 与跟踪指数对比
 
 [results/benchmarks.csv](results/benchmarks.csv) 把 ETF 和对应指数放在同一口径下比较，也顺便检验数据是否可靠。受 Yahoo 数据所限，并不是每只都有理想的对照：
@@ -163,10 +197,12 @@ dca_backtest/
   pipeline.py   串起整个流程
   plots.py      图表
   report.py     生成 RESULTS.md
-scripts/race.py 赛跑图
+scripts/
+  race.py       赛跑图
+  takeprofit.py 止盈策略
 tests/          测试
 results/        滚动窗口的结果表、图表和运行记录
-output/race/    赛跑图和汇总表
+output/race/    赛跑图、止盈对比图和汇总表
 ```
 
 ## 作者

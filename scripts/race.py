@@ -90,6 +90,10 @@ def _draw(ax, r: pd.DataFrame, lw: float) -> None:
     ax.plot(r.index, r["principal"], color=PRINCIPAL, lw=lw * 0.75, ls="--", drawstyle="steps-post")
     ax.plot(r.index, r["lump"], color=LUMP, lw=lw)
     ax.plot(r.index, r["dca"], color=DCA, lw=lw)
+    style_axes(ax)
+
+
+def style_axes(ax) -> None:
     ax.set_ylim(bottom=0)
     ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"${v / 1000:,.0f}k"))
     ax.xaxis.set_major_locator(mdates.YearLocator())
