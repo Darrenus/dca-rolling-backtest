@@ -8,6 +8,10 @@ costs:                             # run with --no-costs for the fee-free versio
   min_per_order: 1.0               # USD minimum per order
   max_pct_of_value: 0.01           # capped at 1% of trade value
   slippage_pct: 0.0002             # half-spread, same for QQQ/IEF/GLD
+withholding:                       # US dividend withholding; rate 0 = off. Override with --wht=0.30, exempt funds with --exempt=IEF
+  rate: 0.0
+  close_raw: ../../data/close_raw.csv    # unadjusted closes (Yahoo); from fetch_prices.py
+  dividends: ../../data/dividends.csv    # cash dividends per share by ex-date (Yahoo); from fetch_prices.py
 contribution: 1000                 # USD, first trading day of each month
 segments:
   - [2005-01-01, 2012-12-31]

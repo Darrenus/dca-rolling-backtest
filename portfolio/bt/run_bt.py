@@ -5,6 +5,9 @@ cfg = yaml.safe_load(open(os.path.join(HERE, "strategy.yaml")))
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 OUT = ARGS[0] if ARGS else os.path.join(HERE, "output")
 COSTS = None if "--no-costs" in sys.argv else cfg.get("costs")
+WHT = float(next((a.split("=")[1] for a in sys.argv[1:] if a.startswith("--wht=")), cfg.get("withholding", {}).get("rate", 0.0)))
+# Tickers whose distributions are treated as exempt (e.g. 100% qualified interest income): --exempt=IEF
+EXEMPT = [t for a in sys.argv[1:] if a.startswith("--exempt=") for t in a.split("=")[1].split(",") if t]
 
 def commission(q, p):
     """IBKR-style fixed pricing per order + slippage, applied to every buy and sell (incl. monthly DCA buys)."""
@@ -15,6 +18,18 @@ def commission(q, p):
 os.makedirs(OUT, exist_ok=True)
 px = pd.read_csv(os.path.join(HERE, cfg["data"]), index_col=0, parse_dates=True).dropna()
 AMT = float(cfg["contribution"])
+
+# Dividend withholding: adjusted closes assume 100% of each dividend is reinvested. With withholding rate WHT,
+# only (1-WHT) of it is, so on each ex-date the daily return is cut by WHT * dividend / previous raw close.
+DIVY = None
+if WHT > 0:
+    w = cfg["withholding"]
+    raw = pd.read_csv(os.path.join(HERE, w["close_raw"]), index_col=0, parse_dates=True)
+    div = pd.read_csv(os.path.join(HERE, w["dividends"]), index_col=0, parse_dates=True)
+    DIVY = (div / raw.shift(1)).reindex(px.index).fillna(0.0)[px.columns]
+    for t in EXEMPT: DIVY[t] = 0.0
+    r = px.pct_change().fillna(0.0) - WHT * DIVY
+    px = px.iloc[0] * (1 + r).cumprod()
 
 class Target:
     """Current target weights. Fixed weights from the config, or inverse volatility
@@ -115,8 +130,13 @@ def run(p):
             W = W[W.sum(axis=1) > 0.99]
             drift = (W - pd.Series(s["weights"])).abs().max(axis=1).mean()
         tg = TARGETS[s["name"]]
+        wht_usd = 0.0
+        if DIVY is not None:
+            for k in st.children:
+                v = st.children[k].values.reindex(val.index).fillna(0.0)   # holding value; tax = prior value x WHT x div yield
+                wht_usd += float((v.shift(1).fillna(0.0) * WHT * DIVY[k].reindex(val.index).fillna(0.0)).sum())
         out[s["name"]] = (val, nav, flows, {"rebalances": tg.n_rebal, "sold_usd": tg.sold, "avg_max_drift": drift,
-                                            "fees_usd": float(st.fees.sum())})
+                                            "fees_usd": float(st.fees.sum()), "withholding_usd": wht_usd})
     return out
 
 def tg_mode(s): return "fixed" if isinstance(s["weights"], dict) else s["weights"]

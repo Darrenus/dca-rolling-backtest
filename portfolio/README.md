@@ -40,16 +40,36 @@
 
 - 手续费按盈透固定费率：每股 0.005 美元，每笔最低 1 美元，最高为成交额的 1%；另加 0.02% 滑点。每月定投买入和再平衡买卖都收。设置在 [bt/strategy.yaml](bt/strategy.yaml) 的 `costs`。
 - 扣费后各策略年化只少 0.01–0.03 个百分点。不含手续费的结果在 [bt/output_nofees/](bt/output_nofees/)（`python portfolio/bt/run_bt.py portfolio/bt/output_nofees --no-costs`）。
-- **没算税**：资本利得税没算；美国 ETF 分红对新加坡居民等非美国居民通常预扣 30%，也没算（复权价默认分红全额再投入）。这对 IEF 这类债券基金影响最大，因为它的收益大部分来自分红。
+- **税**：资本利得税没算。美国 ETF 分红预扣税的影响见上面「分红预扣税」一节。
 
 完整数字：[bt/output/bt_full.csv](bt/output/bt_full.csv)、[bt/output/bt_segments.csv](bt/output/bt_segments.csv)；风险平价每年的权重在 [bt/output/bt_weights.csv](bt/output/bt_weights.csv)。表中还有调仓次数、卖出金额、平均偏离和手续费。
 
 ![组合定投和全仓 QQQ](hand/output/portfolio_dca.png)
 
+## 分红预扣税（非美国居民）
+
+上面的表都没扣税。复权价默认分红 100% 再投入；这里在每个除息日只把 (1 − 税率) 的分红投回去，算出被预扣的总金额。手续费照扣。
+
+| 年化（IRR） | 不扣税 | 主情形：30%，IEF 免扣 | 15%，IEF 免扣（爱尔兰 UCITS 粗略近似） | 最差：全部 30% |
+|---|---|---|---|---|
+| 全仓 QQQ | 17.0% | 16.8% | 16.9% | 16.8% |
+| 60/30/10 不再平衡 | 14.2% | 14.0% | 14.1% | 13.9% |
+| 60/30/10 每年再平衡 | 12.4% | 12.3% | 12.3% | 12.0% |
+| 60/30/10 用新钱平衡 | 13.0% | 12.7% | 12.9% | 12.6% |
+| 等权 | 10.0% | 9.9% | 10.0% | 9.7% |
+| 风险平价 | 7.2% | 7.1% | 7.2% | 6.7% |
+
+- 主情形下 22 年累计被扣：全仓 QQQ 约 2.57 万美元，60/30/10 每年再平衡约 1.08 万美元（全部 30% 时约 2.89 万）。GLD 不分红。
+- **为什么 IEF 可以免扣**：iShares 公布的 [2024 年 QII 汇总](https://www.ishares.com/us/literature/tax-information/2024-qualified-interest-income-summary-stamped-extended.pdf)里，IEF 2024 年每一次分红的 QII（合格利息收入）比例都是 100%，并说明非美国居民投资者在「利息相关分红」部分可能免预扣；2026 年的月度 QII 备忘里 IEF 也是 100%。早年各年份没有逐年核对，这里假设一直如此。TLT 没核实，仍按 30% 算。
+- **券商处理不同**：有的券商会先按 30% 扣、年底再按分类退回，有的不退；这里没有核实具体券商的做法。
+- 15% 一列只是粗略近似：真实的爱尔兰注册 UCITS ETF 费率、历史长度和跟踪误差都不同，这里没有回测具体产品。
+- 偏离超 5 个百分点的规则在扣税后调仓时点变了，结果和不扣税时几乎一样，这是路径的偶然，不代表扣税对它没影响。
+- 这不是税务建议。资本利得税没有建模。
+
 ## 两层结构
 
 - **引擎层**（[bt/run_bt.py](bt/run_bt.py)）：固定代码，撮合、估值、再平衡交给开源回测库 [bt](https://github.com/pmorissette/bt)。
-- **策略层**（[bt/strategy.yaml](bt/strategy.yaml)）：标的、比例、再平衡规则、时间段。换实验只改这个文件。`weights` 可以写固定比例，也可以写 `equal`（等权）或 `inv_vol`（风险平价：按再平衡日之前 252 个交易日波动率的倒数分配，每年 1 月重算；历史不足 60 天时先用等权）。`rebalance` 可以是 `none`、`yearly`、`threshold`（配 `band`）或 `cashflow`。
+- **策略层**（[bt/strategy.yaml](bt/strategy.yaml)）：标的、比例、再平衡规则、时间段。换实验只改这个文件。`weights` 可以写固定比例，也可以写 `equal`（等权）或 `inv_vol`（风险平价：按再平衡日之前 252 个交易日波动率的倒数分配，每年 1 月重算；历史不足 60 天时先用等权）。`rebalance` 可以是 `none`、`yearly`、`threshold`（配 `band`）或 `cashflow`。分红预扣税用命令行参数：`--wht=0.30`，免扣的基金用 `--exempt=IEF`。
 
 bt 按仓位比例分配，没有现成的「每月存钱」。这里用一个自定义 Algo：每月第一个交易日用 `adjust(1000, flow=True)` 把钱作为外部资金加进去（不影响时间加权净值），再按比例分别买入。每年再平衡在每年第一个交易日调回目标比例。允许零碎股；手续费见下文，不计税。
 
@@ -59,8 +79,9 @@ bt 按仓位比例分配，没有现成的「每月存钱」。这里用一个�
 
 ```bash
 pip install -r portfolio/bt/requirements.txt
-python portfolio/fetch_prices.py          # 写入 data/portfolio_prices_adj.csv 和 data/tbill_irx.csv（data/ 不提交）
+python portfolio/fetch_prices.py          # 写入 data/ 下的复权价、国债收益率、原始收盘价和分红（data/ 不提交）
 python portfolio/bt/run_bt.py             # 结果写到 portfolio/bt/output/
+python portfolio/bt/run_bt.py portfolio/bt/output_wht30_iefexempt --wht=0.30 --exempt=IEF
 ```
 
 本次用的价格文件 SHA-256 是 `ebec1cb6f53dc074c6209d48308009a036266bb55689df2c8f7598240ff7c345`，国债收益率文件是 `cc736ae06fda56333d41a2f87df4332c282199474db7d86fbee0798b5fb8d6f1`。同一份价格文件连跑两次，输出逐字节相同。Yahoo 会随新分红回头调整复权价，重新下载后末位小数可能略有出入。

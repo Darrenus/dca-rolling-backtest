@@ -12,3 +12,14 @@ rf = yf.download("^IRX", start="2004-01-01", end="2026-12-22", progress=False, a
 rf.columns = ["IRX"]; rf = rf.loc["2004-11-01":].dropna()
 out2 = os.path.join(ROOT, "data", "tbill_irx.csv"); rf.to_csv(out2)
 print(out2, len(rf), "rows, sha256", hashlib.sha256(open(out2, "rb").read()).hexdigest())
+
+# Unadjusted closes and cash dividends, for the dividend-withholding runs
+import pandas as pd
+cl, dv = {}, {}
+for t in ["QQQ", "TLT", "GLD", "IEF"]:
+    h = yf.Ticker(t).history(start="2004-01-01", end="2026-12-22", auto_adjust=False)
+    h.index = h.index.tz_localize(None).normalize()
+    cl[t], dv[t] = h["Close"], h["Dividends"]
+for name, d in (("close_raw.csv", cl), ("dividends.csv", dv)):
+    o = os.path.join(ROOT, "data", name); pd.DataFrame(d).loc["2004-11-18":].to_csv(o)
+    print(o, "sha256", hashlib.sha256(open(o, "rb").read()).hexdigest())
