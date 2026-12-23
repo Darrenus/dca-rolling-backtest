@@ -2,6 +2,12 @@
 data: ../../data/portfolio_prices_adj.csv   # QQQ,TLT,GLD,IEF adjusted closes; create with portfolio/fetch_prices.py
 start: 2004-11-18                  # GLD listing date = first common date
 end: 2026-12-21
+risk_free: ../../data/tbill_irx.csv   # ^IRX 13-week T-bill yield, used for Sharpe; also from fetch_prices.py
+costs:                             # run with --no-costs for the fee-free version
+  per_share: 0.005                 # IBKR fixed pricing, USD per share
+  min_per_order: 1.0               # USD minimum per order
+  max_pct_of_value: 0.01           # capped at 1% of trade value
+  slippage_pct: 0.0002             # half-spread, same for QQQ/IEF/GLD
 contribution: 1000                 # USD, first trading day of each month
 segments:
   - [2005-01-01, 2012-12-31]
@@ -33,3 +39,10 @@ strategies:
     lookback: 252
     min_obs: 60
     rebalance: yearly
+  - name: MixIEF_60_30_10_threshold5   # rebalance when any asset is >5 pp off target, checked monthly
+    weights: {QQQ: 0.6, IEF: 0.3, GLD: 0.1}
+    rebalance: threshold
+    band: 0.05
+  - name: MixIEF_60_30_10_cashflow     # never sell; new cash goes to underweight assets
+    weights: {QQQ: 0.6, IEF: 0.3, GLD: 0.1}
+    rebalance: cashflow

@@ -362,7 +362,7 @@ portfolio/      股票、债券、黄金组合定投（bt 版和手写版）
 
 ## 股票、债券、黄金组合定投
 
-用开源回测库 bt 比较全仓 QQQ 和 QQQ/TLT/GLD、QQQ/IEF/GLD 按 60/30/10 定投。换成 IEF 并每年再平衡后，2022 年回撤从 QQQ 的 -35% 降到 -27%，年化从 17.1% 降到 12.5%。详见 [portfolio/README.md](portfolio/README.md)。
+用开源回测库 bt 比较全仓 QQQ 和 QQQ/TLT/GLD、QQQ/IEF/GLD 按 60/30/10 定投。换成 IEF 并每年再平衡后，2022 年回撤从 QQQ 的 -35% 降到 -27%，年化从 17.0% 降到 12.4%（已扣手续费）。还比较了等权、风险平价和三种再平衡方法。详见 [portfolio/README.md](portfolio/README.md)。
 
 ## 作者
 

@@ -2,7 +2,16 @@
 import sys, os, yaml, numpy as np, pandas as pd, bt
 HERE = os.path.dirname(os.path.abspath(__file__))
 cfg = yaml.safe_load(open(os.path.join(HERE, "strategy.yaml")))
-OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "output")
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+OUT = ARGS[0] if ARGS else os.path.join(HERE, "output")
+COSTS = None if "--no-costs" in sys.argv else cfg.get("costs")
+
+def commission(q, p):
+    """IBKR-style fixed pricing per order + slippage, applied to every buy and sell (incl. monthly DCA buys)."""
+    v = abs(q) * p
+    if v == 0 or COSTS is None: return 0.0
+    c = min(max(COSTS["min_per_order"], COSTS["per_share"] * abs(q)), COSTS["max_pct_of_value"] * v)
+    return c + COSTS["slippage_pct"] * v
 os.makedirs(OUT, exist_ok=True)
 px = pd.read_csv(os.path.join(HERE, cfg["data"]), index_col=0, parse_dates=True).dropna()
 AMT = float(cfg["contribution"])
@@ -16,6 +25,7 @@ class Target:
         self.fixed = s["weights"] if isinstance(s["weights"], dict) else None
         self.lookback = int(s.get("lookback", 252)); self.min_obs = int(s.get("min_obs", 60))
         self.w = None; self.log = []
+        self.n_rebal = 0; self.sold = 0.0
     def refresh(self, now):
         if self.mode == "fixed": self.w = dict(self.fixed); return
         hist = px.loc[:now, self.tickers].iloc[:-1].tail(self.lookback)   # strictly before today
@@ -30,14 +40,41 @@ class Target:
 class MonthlyContribution(bt.Algo):
     """bt allocates by weights, not cash flows: inject AMT as an external flow (adjust(flow=True)
     keeps the time-weighted price index clean), then buy each ETF with its share of the new cash."""
-    def __init__(self, tg): super().__init__(); self.tg = tg; self.month = None
+    def __init__(self, tg, cashflow=False): super().__init__(); self.tg = tg; self.month = None; self.cashflow = cashflow
     def __call__(self, t):
         m = (t.now.year, t.now.month)
         if m == self.month: return True
         self.month = m
         if self.tg.w is None: self.tg.refresh(t.now)
+        if self.cashflow:   # never sell: send new cash to the assets furthest below target
+            cur = {k: (t.children[k].value if k in t.children else 0.0) for k in self.tg.w}
+            V = sum(cur.values()) + AMT
+            gap = {k: max(self.tg.w[k] * V - cur[k], 0.0) for k in self.tg.w}; S = sum(gap.values())
+            buy = {k: AMT * gap[k] / S for k in gap} if S >= AMT else {k: gap[k] + (AMT - S) * self.tg.w[k] for k in gap}
+        else:
+            buy = {k: AMT * f for k, f in self.tg.w.items()}
         t.adjust(AMT, flow=True)
-        for k, f in self.tg.w.items(): t.allocate(AMT * f, child=k)
+        for k, a in buy.items():
+            if a > 0: t.allocate(a, child=k)
+        return True
+
+def do_rebalance(t, tg):
+    V = t.value
+    tg.sold += sum(max(t.children[k].value - f * V, 0.0) for k, f in tg.w.items() if k in t.children)
+    tg.n_rebal += 1
+    for k, f in tg.w.items(): t.rebalance(f, child=k)
+
+class ThresholdRebalance(bt.Algo):
+    """Checked on the first trading day of each month, before new cash: rebalance all to target
+    if any asset is more than `band` (e.g. 0.05 = 5 percentage points) away from its target."""
+    def __init__(self, tg, band): super().__init__(); self.tg = tg; self.band = band; self.month = None
+    def __call__(self, t):
+        m = (t.now.year, t.now.month)
+        if m == self.month: return True
+        self.month = m
+        if self.tg.w is None or t.value <= 0: return True
+        if max(abs(t.children[k].value / t.value - f) for k, f in self.tg.w.items() if k in t.children) > self.band:
+            do_rebalance(t, self.tg)
         return True
 
 class YearlyRebalance(bt.Algo):
@@ -47,7 +84,7 @@ class YearlyRebalance(bt.Algo):
         y = t.now.year
         if self.year is not None and y != self.year and t.value > 0:
             self.tg.refresh(t.now)
-            for k, f in self.tg.w.items(): t.rebalance(f, child=k)
+            do_rebalance(t, self.tg)
         self.year = y
         return True
 
@@ -56,9 +93,14 @@ def run(p):
     tests = []
     for s in cfg["strategies"]:
         tg = Target(s); TARGETS[s["name"]] = tg
-        algos = ([YearlyRebalance(tg)] if s["rebalance"] == "yearly" else []) + [MonthlyContribution(tg)]
+        rb = s["rebalance"]
+        if rb == "yearly": algos = [YearlyRebalance(tg), MonthlyContribution(tg)]
+        elif rb == "threshold": algos = [ThresholdRebalance(tg, float(s["band"])), MonthlyContribution(tg)]
+        elif rb == "cashflow": algos = [MonthlyContribution(tg, cashflow=True)]
+        elif rb == "none": algos = [MonthlyContribution(tg)]
+        else: raise ValueError(rb)
         tests.append(bt.Backtest(bt.Strategy(s["name"], algos), p[tg.tickers].copy(),
-                                 initial_capital=0.0, integer_positions=False))
+                                 initial_capital=0.0, integer_positions=False, commissions=commission))
     res = bt.run(*tests)
     out = {}
     for s in cfg["strategies"]:
@@ -67,8 +109,17 @@ def run(p):
         val = st.values; nav = st.prices
         months = pd.Series(val.index, index=val.index).groupby([val.index.year, val.index.month]).first()
         flows = pd.Series(AMT, index=pd.DatetimeIndex(months.values))
-        out[s["name"]] = (val, nav, flows)
+        drift = np.nan
+        if tg_mode(s) == "fixed":
+            W = res.get_security_weights(s["name"])[list(s["weights"])]
+            W = W[W.sum(axis=1) > 0.99]
+            drift = (W - pd.Series(s["weights"])).abs().max(axis=1).mean()
+        tg = TARGETS[s["name"]]
+        out[s["name"]] = (val, nav, flows, {"rebalances": tg.n_rebal, "sold_usd": tg.sold, "avg_max_drift": drift,
+                                            "fees_usd": float(st.fees.sum())})
     return out
+
+def tg_mode(s): return "fixed" if isinstance(s["weights"], dict) else s["weights"]
 
 def irr(val, flows):
     t = val.index[-1]; yrs = np.array([(t - d).days / 365.25 for d in flows.index]); fv = val.iloc[-1]
@@ -77,18 +128,23 @@ def irr(val, flows):
         r = (lo + hi) / 2; lo, hi = (r, hi) if (flows.values * (1 + r) ** yrs).sum() < fv else (lo, r)
     return r
 dd = lambda s: (s / s.cummax() - 1).min()
+RF = pd.read_csv(os.path.join(HERE, cfg["risk_free"]), index_col=0, parse_dates=True)["IRX"] / 100 / 252   # 13-week T-bill (^IRX), daily
+def sharpe(nav):
+    r = nav.pct_change().dropna(); ex = r - RF.reindex(r.index).ffill().bfill()
+    return ex.mean() / ex.std() * np.sqrt(252)
 win = lambda s, a, b: (s[a:b] / s[:b].cummax()[a:b] - 1).min()
 
 def metrics(p):
     rows = {}
-    for name, (val, nav, flows) in run(p).items():
+    for name, (val, nav, flows, extra) in run(p).items():
         yr = nav.resample("YE").last(); yr = pd.concat([pd.Series([nav.iloc[0]], index=[nav.index[0]]), yr]).pct_change().dropna()
         r = {"final": val.iloc[-1], "invested": flows.sum(), "multiple": val.iloc[-1] / flows.sum(), "irr": irr(val, flows),
-             "maxdd_nav": dd(nav), "maxdd_acct": dd(val), "worst_year": f"{yr.idxmin().year} {yr.min():.4f}"}
+             "sharpe": sharpe(nav), "maxdd_nav": dd(nav), "maxdd_acct": dd(val), "worst_year": f"{yr.idxmin().year} {yr.min():.4f}"}
         if p.index[0] < pd.Timestamp("2007-10-01"):
             r["dd2008_nav"] = win(nav, "2007-10-01", "2009-06-30")
         if p.index[0] < pd.Timestamp("2021-11-01") and p.index[-1] > pd.Timestamp("2022-12-31"):
             r["dd2022_nav"] = win(nav, "2021-11-01", "2022-12-31")
+        r.update(extra); r["sold_pct_of_invested"] = extra["sold_usd"] / flows.sum()
         rows[name] = r
     return pd.DataFrame(rows)
 
