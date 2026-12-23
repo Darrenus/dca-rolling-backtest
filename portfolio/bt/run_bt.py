@@ -7,38 +7,63 @@ os.makedirs(OUT, exist_ok=True)
 px = pd.read_csv(os.path.join(HERE, cfg["data"]), index_col=0, parse_dates=True).dropna()
 AMT = float(cfg["contribution"])
 
+class Target:
+    """Current target weights. Fixed weights from the config, or inverse volatility
+    (risk parity) over the trailing `lookback` trading days, recomputed at each yearly rebalance."""
+    def __init__(self, s):
+        self.tickers = list(s["weights"]) if isinstance(s["weights"], dict) else list(s["tickers"])
+        self.mode = s["weights"] if isinstance(s["weights"], str) else "fixed"
+        self.fixed = s["weights"] if isinstance(s["weights"], dict) else None
+        self.lookback = int(s.get("lookback", 252)); self.min_obs = int(s.get("min_obs", 60))
+        self.w = None; self.log = []
+    def refresh(self, now):
+        if self.mode == "fixed": self.w = dict(self.fixed); return
+        hist = px.loc[:now, self.tickers].iloc[:-1].tail(self.lookback)   # strictly before today
+        rets = hist.pct_change().dropna()
+        if self.mode == "equal" or len(rets) < self.min_obs:
+            self.w = {k: 1 / len(self.tickers) for k in self.tickers}
+        elif self.mode == "inv_vol":
+            iv = 1 / rets.std(); iv = iv / iv.sum(); self.w = {k: float(iv[k]) for k in self.tickers}
+        else: raise ValueError(self.mode)
+        self.log.append((now, dict(self.w)))
+
 class MonthlyContribution(bt.Algo):
     """bt allocates by weights, not cash flows: inject AMT as an external flow (adjust(flow=True)
     keeps the time-weighted price index clean), then buy each ETF with its share of the new cash."""
-    def __init__(self, w): super().__init__(); self.w = w; self.month = None
+    def __init__(self, tg): super().__init__(); self.tg = tg; self.month = None
     def __call__(self, t):
         m = (t.now.year, t.now.month)
         if m == self.month: return True
         self.month = m
+        if self.tg.w is None: self.tg.refresh(t.now)
         t.adjust(AMT, flow=True)
-        for k, f in self.w.items(): t.allocate(AMT * f, child=k)
+        for k, f in self.tg.w.items(): t.allocate(AMT * f, child=k)
         return True
 
 class YearlyRebalance(bt.Algo):
-    """First trading day of each new year (not the first year): reset holdings to target weights."""
-    def __init__(self, w): super().__init__(); self.w = w; self.year = None
+    """First trading day of each new year (not the first year): refresh targets, reset holdings to them."""
+    def __init__(self, tg): super().__init__(); self.tg = tg; self.year = None
     def __call__(self, t):
         y = t.now.year
         if self.year is not None and y != self.year and t.value > 0:
-            for k, f in self.w.items(): t.rebalance(f, child=k)
+            self.tg.refresh(t.now)
+            for k, f in self.tg.w.items(): t.rebalance(f, child=k)
         self.year = y
         return True
 
+TARGETS = {}
 def run(p):
     tests = []
     for s in cfg["strategies"]:
-        algos = ([YearlyRebalance(s["weights"])] if s["rebalance"] == "yearly" else []) + [MonthlyContribution(s["weights"])]
-        tests.append(bt.Backtest(bt.Strategy(s["name"], algos), p[list(s["weights"])].copy(),
+        tg = Target(s); TARGETS[s["name"]] = tg
+        algos = ([YearlyRebalance(tg)] if s["rebalance"] == "yearly" else []) + [MonthlyContribution(tg)]
+        tests.append(bt.Backtest(bt.Strategy(s["name"], algos), p[tg.tickers].copy(),
                                  initial_capital=0.0, integer_positions=False))
     res = bt.run(*tests)
     out = {}
     for s in cfg["strategies"]:
         st = res.backtests[s["name"]].strategy
+        TARGETS[s["name"]] = st.stack.algos[-1].tg   # bt deep-copies strategies; keep the copy that ran
         val = st.values; nav = st.prices
         months = pd.Series(val.index, index=val.index).groupby([val.index.year, val.index.month]).first()
         flows = pd.Series(AMT, index=pd.DatetimeIndex(months.values))
@@ -69,6 +94,8 @@ def metrics(p):
 
 p = px.loc[str(cfg["start"]):str(cfg["end"])]
 full = metrics(p); full.to_csv(os.path.join(OUT, "bt_full.csv"), float_format="%.6f")
+wl = [{"strategy": n, "date": d.date(), **w} for n, tg in TARGETS.items() if tg.mode != "fixed" for d, w in tg.log]
+if wl: pd.DataFrame(wl).to_csv(os.path.join(OUT, "bt_weights.csv"), index=False, float_format="%.6f")
 segs = []
 for a, b in cfg["segments"]:
     m = metrics(px.loc[str(a):str(b)]).T; m.insert(0, "segment", f"{str(a)[:4]}-{str(b)[:4]}"); segs.append(m)

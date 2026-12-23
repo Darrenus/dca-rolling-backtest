@@ -23,3 +23,13 @@ strategies:
   - name: MixIEF_60_30_10_yearly
     weights: {QQQ: 0.6, IEF: 0.3, GLD: 0.1}
     rebalance: yearly
+  - name: EqualW_QQQ_IEF_GLD_yearly
+    tickers: [QQQ, IEF, GLD]
+    weights: equal
+    rebalance: yearly
+  - name: RiskParity_QQQ_IEF_GLD_yearly   # inverse 252-day vol, recomputed each January; equal weight until 60 days of history
+    tickers: [QQQ, IEF, GLD]
+    weights: inv_vol
+    lookback: 252
+    min_obs: 60
+    rebalance: yearly
