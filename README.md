@@ -357,7 +357,12 @@ tests/          测试
 results/        滚动窗口的结果表、图表和运行记录
 output/race/    赛跑图、各策略对比图、均线图、汇总表
 output/oos/     样本外测试的结果表和图
+portfolio/      股票、债券、黄金组合定投（bt 版和手写版）
 ```
+
+## 股票、债券、黄金组合定投
+
+用开源回测库 bt 比较全仓 QQQ 和 QQQ/TLT/GLD、QQQ/IEF/GLD 按 60/30/10 定投。换成 IEF 并每年再平衡后，2022 年回撤从 QQQ 的 -35% 降到 -27%，年化从 17.1% 降到 12.5%。详见 [portfolio/README.md](portfolio/README.md)。
 
 ## 作者
 

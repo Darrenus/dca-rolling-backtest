@@ -1,0 +1,76 @@
+"""Engine layer: fixed code. Reads strategy.yaml, runs bt, writes metrics. Usage: python run_bt.py [outdir]"""
+import sys, os, yaml, numpy as np, pandas as pd, bt
+HERE = os.path.dirname(os.path.abspath(__file__))
+cfg = yaml.safe_load(open(os.path.join(HERE, "strategy.yaml")))
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "output")
+os.makedirs(OUT, exist_ok=True)
+px = pd.read_csv(os.path.join(HERE, cfg["data"]), index_col=0, parse_dates=True).dropna()
+AMT = float(cfg["contribution"])
+
+class MonthlyContribution(bt.Algo):
+    """bt allocates by weights, not cash flows: inject AMT as an external flow (adjust(flow=True)
+    keeps the time-weighted price index clean), then buy each ETF with its share of the new cash."""
+    def __init__(self, w): super().__init__(); self.w = w; self.month = None
+    def __call__(self, t):
+        m = (t.now.year, t.now.month)
+        if m == self.month: return True
+        self.month = m
+        t.adjust(AMT, flow=True)
+        for k, f in self.w.items(): t.allocate(AMT * f, child=k)
+        return True
+
+class YearlyRebalance(bt.Algo):
+    """First trading day of each new year (not the first year): reset holdings to target weights."""
+    def __init__(self, w): super().__init__(); self.w = w; self.year = None
+    def __call__(self, t):
+        y = t.now.year
+        if self.year is not None and y != self.year and t.value > 0:
+            for k, f in self.w.items(): t.rebalance(f, child=k)
+        self.year = y
+        return True
+
+def run(p):
+    tests = []
+    for s in cfg["strategies"]:
+        algos = ([YearlyRebalance(s["weights"])] if s["rebalance"] == "yearly" else []) + [MonthlyContribution(s["weights"])]
+        tests.append(bt.Backtest(bt.Strategy(s["name"], algos), p[list(s["weights"])].copy(),
+                                 initial_capital=0.0, integer_positions=False))
+    res = bt.run(*tests)
+    out = {}
+    for s in cfg["strategies"]:
+        st = res.backtests[s["name"]].strategy
+        val = st.values; nav = st.prices
+        months = pd.Series(val.index, index=val.index).groupby([val.index.year, val.index.month]).first()
+        flows = pd.Series(AMT, index=pd.DatetimeIndex(months.values))
+        out[s["name"]] = (val, nav, flows)
+    return out
+
+def irr(val, flows):
+    t = val.index[-1]; yrs = np.array([(t - d).days / 365.25 for d in flows.index]); fv = val.iloc[-1]
+    lo, hi = -0.99, 1.0
+    for _ in range(200):
+        r = (lo + hi) / 2; lo, hi = (r, hi) if (flows.values * (1 + r) ** yrs).sum() < fv else (lo, r)
+    return r
+dd = lambda s: (s / s.cummax() - 1).min()
+win = lambda s, a, b: (s[a:b] / s[:b].cummax()[a:b] - 1).min()
+
+def metrics(p):
+    rows = {}
+    for name, (val, nav, flows) in run(p).items():
+        yr = nav.resample("YE").last(); yr = pd.concat([pd.Series([nav.iloc[0]], index=[nav.index[0]]), yr]).pct_change().dropna()
+        r = {"final": val.iloc[-1], "invested": flows.sum(), "multiple": val.iloc[-1] / flows.sum(), "irr": irr(val, flows),
+             "maxdd_nav": dd(nav), "maxdd_acct": dd(val), "worst_year": f"{yr.idxmin().year} {yr.min():.4f}"}
+        if p.index[0] < pd.Timestamp("2007-10-01"):
+            r["dd2008_nav"] = win(nav, "2007-10-01", "2009-06-30")
+        if p.index[0] < pd.Timestamp("2021-11-01") and p.index[-1] > pd.Timestamp("2022-12-31"):
+            r["dd2022_nav"] = win(nav, "2021-11-01", "2022-12-31")
+        rows[name] = r
+    return pd.DataFrame(rows)
+
+p = px.loc[str(cfg["start"]):str(cfg["end"])]
+full = metrics(p); full.to_csv(os.path.join(OUT, "bt_full.csv"), float_format="%.6f")
+segs = []
+for a, b in cfg["segments"]:
+    m = metrics(px.loc[str(a):str(b)]).T; m.insert(0, "segment", f"{str(a)[:4]}-{str(b)[:4]}"); segs.append(m)
+pd.concat(segs).to_csv(os.path.join(OUT, "bt_segments.csv"), float_format="%.6f")
+print(full.to_string()); print(pd.concat(segs).to_string())
